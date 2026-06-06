@@ -1,0 +1,119 @@
+# ============================================================================
+# Smart Claims Processor — Base Configuration
+# ============================================================================
+# This file holds shared tunables: agent definitions, LLM provider configs,
+# HITL thresholds, confidence gates, and guardrail caps.
+#
+# LLM_PROVIDER and COUNTRY are set in .env, NOT here.
+# This file holds model IDs, per-provider details, and tunables.
+# ============================================================================
+
+# ---------- Agent Pipeline ----------
+agents:
+  # Order matters — this is the default sequential pipeline order
+  pipeline_order:
+    - intake
+    - fraud_crew
+    - damage_assessor
+    - policy_checker
+    - settlement_calculator
+    - evaluator
+    - communication
+
+  # Fast-mode agents (amount < fast_mode_threshold)
+  fast_mode_agents:
+    - intake
+    - settlement_calculator
+    - communication
+
+# ---------- LLM Providers ----------
+llm:
+  # Default provider (overridden by .env LLM_PROVIDER)
+  provider: gemini
+
+  # Temperature for all agent calls
+  temperature: 0.1
+
+  # Max retries on transient errors
+  max_retries: 2
+
+  providers:
+    gemini:
+      model: "gemini-2.5-flash"
+      fallback_model: "gemini-2.5-flash-lite-preview-06-17"
+      # Estimated cost per 1K tokens (USD) — for guardrail tracking
+      cost_per_1k_input: 0.00015
+      cost_per_1k_output: 0.0006
+
+    groq:
+      model: "llama-3.3-70b-versatile"
+      fallback_model: "llama-3.1-8b-instant"
+      cost_per_1k_input: 0.00059
+      cost_per_1k_output: 0.00079
+
+# ---------- HITL (Human-in-the-Loop) ----------
+hitl:
+  # Manual-approval triggers (any one triggers HITL)
+  triggers:
+    fraud_score_threshold: 0.45        # fraud score >= this → pause
+    auto_reject_threshold: 0.90        # fraud score >= this → auto-reject (no HITL)
+
+  # Priority levels for HITL tickets
+  priority:
+    critical_fraud_score: 0.80         # fraud >= 0.80 → critical priority
+    high_fraud_score: 0.60             # fraud >= 0.60 → high priority
+
+# ---------- Confidence Gates (per-agent HITL) ----------
+confidence_gates:
+  intake: 0.55
+  fraud_crew: 0.50
+  damage_assessor: 0.60
+  policy_checker: 0.60
+  settlement_calculator: 0.65
+
+# ---------- Guardrails ----------
+guardrails:
+  # Per-claim caps (pipeline aborts if exceeded)
+  max_tokens_per_claim: 50000
+  max_cost_per_claim_usd: 0.50
+  max_agent_calls_per_claim: 20
+
+  # PII masking is always on — patterns come from country config
+
+# ---------- Evaluation (LLM-as-Judge) ----------
+evaluation:
+  # Minimum overall score to pass quality gate
+  min_quality_score: 0.70
+
+  # 5 evaluation dimensions
+  dimensions:
+    - accuracy
+    - fairness
+    - completeness
+    - consistency
+    - compliance
+
+  # Weight per dimension (must sum to 1.0)
+  weights:
+    accuracy: 0.25
+    fairness: 0.20
+    completeness: 0.20
+    consistency: 0.15
+    compliance: 0.20
+
+# ---------- Fast Mode ----------
+fast_mode:
+  # Claims below this amount skip fraud/damage/policy agents
+  # Actual threshold value comes from country config (currency-specific)
+  enabled: true
+
+# ---------- Audit ----------
+audit:
+  log_file: "data/audit.log"
+  retention_years: 7
+
+# ---------- Database ----------
+database:
+  api_db: "data/api.db"
+  hitl_db: "data/hitl_queue.db"
+  checkpoints_db: "data/claims_checkpoints.db"

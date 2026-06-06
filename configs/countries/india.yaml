@@ -1,0 +1,109 @@
+# ============================================================================
+# Country Profile: India
+# ============================================================================
+# IRDAI-aligned rules: part-wise depreciation, IDV-based settlement,
+# Aadhaar/PAN PII masking, INR currency.
+# ============================================================================
+
+country_code: india
+country_name: India
+currency: "₹"
+currency_code: INR
+language:
+  - en
+  - hi
+
+# ---------- HITL Thresholds ----------
+hitl:
+  # Claims above this amount trigger manual review
+  high_value_threshold: 500000         # ₹5,00,000
+
+# ---------- Fast Mode ----------
+fast_mode:
+  threshold: 5000                      # ₹5,000 — skip fraud/damage/policy
+
+# ---------- PII Patterns ----------
+# Each pattern: { name, regex, replacement }
+pii_patterns:
+  - name: aadhaar
+    regex: '\b\d{4}\s?\d{4}\s?\d{4}\b'
+    replacement: "[MASKED_AADHAAR]"
+
+  - name: pan
+    regex: '\b[A-Z]{5}\d{4}[A-Z]\b'
+    replacement: "[MASKED_PAN]"
+
+  - name: indian_mobile
+    regex: '\b(?:\+91[\s-]?)?[6-9]\d{9}\b'
+    replacement: "[MASKED_PHONE]"
+
+  - name: rc_number
+    regex: '\b[A-Z]{2}\d{2}[A-Z]{1,2}\d{4}\b'
+    replacement: "[MASKED_RC]"
+
+  - name: email
+    regex: '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b'
+    replacement: "[MASKED_EMAIL]"
+
+# ---------- Claim Types ----------
+claim_types:
+  - motor_own_damage
+  - motor_third_party
+  - health
+  - property
+  - travel
+  - personal_accident
+
+# ---------- Depreciation (IRDAI Part-Wise) ----------
+depreciation:
+  method: irdai_part_wise
+  # IRDAI depreciation rates by part category
+  rates:
+    rubber_nylon_plastic: 0.50         # 50%
+    fiberglass: 0.30                   # 30%
+    glass: 0.00                        # Nil
+    metal: 0.05                        # 5% (for age > 5 years, otherwise nil)
+    wooden_parts: 0.05                 # 5%
+    paint: 0.50                        # 50% (repainting)
+
+  # Age-based depreciation (for overall vehicle, not part-wise)
+  age_based:
+    - { max_age_months: 6, rate: 0.00 }
+    - { max_age_months: 12, rate: 0.05 }
+    - { max_age_months: 24, rate: 0.10 }
+    - { max_age_months: 36, rate: 0.15 }
+    - { max_age_months: 48, rate: 0.20 }
+    - { max_age_months: 60, rate: 0.30 }
+    - { max_age_months: 120, rate: 0.40 }
+    - { max_age_months: 99999, rate: 0.50 }
+
+# ---------- Settlement Rules ----------
+settlement:
+  basis: idv                           # Insured Declared Value
+  max_payout_factor: 1.00              # 100% of IDV (never exceeds)
+  deductible_types:
+    - compulsory
+    - voluntary
+  # Required documents for claim settlement
+  required_documents:
+    - fir_copy                         # For theft/accident
+    - driving_license
+    - rc_copy
+    - insurance_policy_copy
+    - repair_estimate
+    - photographs
+
+# ---------- Fraud Baselines ----------
+fraud:
+  # Baseline fraud rates (for context in agent prompts)
+  average_fraud_rate: 0.15             # 15% industry average
+  high_risk_claim_types:
+    - motor_own_damage
+    - health
+
+# ---------- Regulatory ----------
+regulatory:
+  body: IRDAI
+  footer: "Regulated by the Insurance Regulatory and Development Authority of India (IRDAI)"
+  grievance_url: "https://igms.irda.gov.in"
+  ombudsman_note: "If unsatisfied, you may approach the Insurance Ombudsman in your region."
